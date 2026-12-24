@@ -70,12 +70,8 @@ impl HygieneReport {
     }
 }
 
-pub fn scan_workspace(root: &Path) -> std::io::Result<HygieneReport> {
-    scan_workspace_with_hooks(root, false)
-}
-
 pub fn enforce_compile_time_hygiene(workspace_root: &Path) -> Result<(), String> {
-    let report = scan_workspace_with_hooks(workspace_root, true)
+    let report = scan_workspace(workspace_root, true)
         .map_err(|e| format!("failed scanning workspace {}: {e}", workspace_root.display()))?;
     if report.is_clean() {
         Ok(())
@@ -84,7 +80,7 @@ pub fn enforce_compile_time_hygiene(workspace_root: &Path) -> Result<(), String>
     }
 }
 
-pub fn scan_workspace_with_hooks(
+pub fn scan_workspace(
     root: &Path,
     emit_cargo_rerun: bool,
 ) -> std::io::Result<HygieneReport> {
@@ -526,18 +522,18 @@ mod tests {
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(tmp.join("src")).expect("mkdir");
         fs::write(tmp.join("src/clean.rs"), "pub fn ok() -> u32 { 1 }\n").expect("write clean");
-        assert!(scan_workspace(&tmp).expect("scan clean").is_clean());
+        assert!(scan_workspace(&tmp, false).expect("scan clean").is_clean());
 
         let py_file = tmp.join("tool.py");
         fs::write(&py_file, "x = 1\n").expect("write py");
-        let rep_py = scan_workspace(&tmp).expect("scan py");
+        let rep_py = scan_workspace(&tmp, false).expect("scan py");
         assert!(!rep_py.is_clean());
         assert_eq!(rep_py.violations[0].kind, ViolationKind::ForbiddenPythonOrScriptFile);
         let _ = fs::remove_file(&py_file);
 
         let comment_rs = tmp.join("src/bad.rs");
         fs::write(&comment_rs, format!("pub fn bad() {{}}\n{} no\n", "/".repeat(2))).expect("write bad");
-        let rep_c = scan_workspace(&tmp).expect("scan comment");
+        let rep_c = scan_workspace(&tmp, false).expect("scan comment");
         assert!(!rep_c.is_clean());
         assert_eq!(rep_c.violations[0].kind, ViolationKind::LineComment);
         let _ = fs::remove_dir_all(&tmp);
