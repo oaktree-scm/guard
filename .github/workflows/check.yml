@@ -87,4 +87,4 @@ jobs:
       - name: Test
         env:
           TESTS: ${{ inputs.tests }}
-        run: cargo nextest run --workspace --locked --filterset "$TESTS"
+        run: cargo nextest run --workspace --locked --no-fail-fast --filterset "$TESTS"
