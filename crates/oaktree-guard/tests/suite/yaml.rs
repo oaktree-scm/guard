@@ -50,6 +50,7 @@ fn a_shell_comment_in_a_yaml_block_is_refused() {
             ("run: !tag |\n  \"\n  # a\nnext: 1 # b\n", &[3, 4]),
             ("run:\n  |\n   \"\n   # a\nnext: 1 # b\n", &[4, 5]),
             ("run: |\n  #!/bin/sh\n", &[2]),
+            ("run:\n# a\n  |\n \"\nnext: 1 # b\n", &[2, 5]),
         ],
     );
 }
@@ -80,6 +81,7 @@ fn a_hash_inside_a_yaml_value_passes() {
             ("- run: |\n    \"\n  b: '# in'\n", &[]),
             ("--- '# in'\n", &[]),
             ("? '# in'\n: '# in'\n", &[]),
+            ("!t : |\n  a # in\n", &[]),
         ],
     );
 }

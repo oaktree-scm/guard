@@ -77,6 +77,9 @@ impl Scanner<'_> {
             return;
         }
         self.spot = Spot::Fresh;
+        if self.bytes[start + indent] == b'#' {
+            return;
+        }
         self.node = None;
         while self.parents.last().is_some_and(|parent| *parent >= indent) {
             self.parents.pop();
@@ -88,8 +91,8 @@ impl Scanner<'_> {
         match byte {
             b'-' | b'?' | b':' if is_blank(next) || (byte != b'-' && self.ends_flow_item(next)) => {
                 if self.flow == 0 {
-                    self.parents.push(self.column());
-                    self.node = None;
+                    let column = self.node.take().unwrap_or_else(|| self.column());
+                    self.parents.push(column);
                 }
                 self.at += 1;
             }
