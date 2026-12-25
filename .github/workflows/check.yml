@@ -1,0 +1,90 @@
+name: check
+
+on:
+  workflow_call:
+    inputs:
+      tests:
+        description: A nextest filter expression that picks the tests to run
+        type: string
+        default: all()
+      packages:
+        description: Extra apt packages to install first, separated by spaces
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: repo
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: always
+      RUSTFLAGS: -C target-cpu=x86-64
+    steps:
+      - name: Check out the repository with actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: repo
+          persist-credentials: false
+
+      - name: Check out the guard this workflow belongs to with actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: guard
+          persist-credentials: false
+
+      - name: Check the source rules
+        working-directory: guard
+        run: |
+          rustup toolchain install --no-self-update
+          cargo run --quiet --locked --bin oak-guard -- check ../repo
+
+      - name: Install the pinned toolchain
+        run: rustup toolchain install --no-self-update
+
+      - name: Install extra packages
+        if: inputs.packages != ''
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          sudo apt-get update
+          read -ra packages <<< "$PACKAGES"
+          sudo apt-get install --yes --no-install-recommends -- "${packages[@]}"
+
+      - name: Install nextest
+        env:
+          VERSION: 0.9.151
+          SHA256: 1d4ce302b820c41f4b89c5fb9bce45f0f0c94882c1cf08fc360caf08be6e7df4
+        run: |
+          archive="$RUNNER_TEMP/cargo-nextest.tar.gz"
+          curl --proto '=https' --fail --silent --show-error --location --retry 3 --output "$archive" \
+            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$VERSION/cargo-nextest-$VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$SHA256  $archive" | sha256sum --check
+          tar --extract --gzip --file "$archive" --directory "$HOME/.cargo/bin" cargo-nextest
+
+      - name: Reuse what was built before with actions/cache v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            repo/target
+          key: x86-64-${{ hashFiles('repo/rust-toolchain.toml') }}-${{ hashFiles('repo/Cargo.lock') }}
+          restore-keys: x86-64-${{ hashFiles('repo/rust-toolchain.toml') }}-
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: cargo nextest run --workspace --locked --filterset "$TESTS"
