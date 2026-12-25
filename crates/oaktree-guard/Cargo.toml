@@ -1,5 +1,5 @@
 [package]
-name = "oaktree-hygiene"
+name = "oaktree-guard"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
