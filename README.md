@@ -22,11 +22,11 @@ It leaves out `.git`, `.oak`, Cargo's build folder, and repositories checked out
 
 ## Use it in a repository
 
-Add it to a crate:
+Add it to one crate, the highest in the repository, because every edit builds that crate again:
 
 ```toml
 [build-dependencies]
-oaktree-guard = { git = "https://github.com/oaktree-scm/guard" }
+oaktree-guard = { git = "https://github.com/oaktree-scm/guard", tag = "v0.1.0" }
 ```
 
 and call it from that crate's `build.rs`:
