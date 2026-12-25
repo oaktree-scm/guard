@@ -18,6 +18,3 @@ unwrap_used = "deny"
 dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"
-
-[workspace.dependencies]
-serde = { version = "1.0.230", features = ["derive", "rc"] }

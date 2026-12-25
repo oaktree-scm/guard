@@ -1,11 +1,18 @@
 [package]
 name = "oaktree-guard"
+description = "The source rules every Oak repository is built and checked with"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+publish = false
 
 [lints]
 workspace = true
 
-[dependencies]
-serde = { workspace = true }
+[[bin]]
+name = "oak-guard"
+path = "src/bin/oak_guard.rs"
+
+[[test]]
+name = "suite"
+path = "tests/suite/main.rs"
