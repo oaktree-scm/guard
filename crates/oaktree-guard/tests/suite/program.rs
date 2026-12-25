@@ -53,3 +53,12 @@ fn this_repository_passes_its_own_check() {
     assert_eq!(String::from_utf8_lossy(&output.stdout), "");
     assert_eq!(output.status.code(), Some(0));
 }
+
+#[test]
+fn a_large_file_full_of_comments_is_reported_quickly() {
+    let folder = Folder::with(&[("src/lib.rs", &"// a\n".repeat(100_000))]);
+    let start = std::time::Instant::now();
+    let found = folder.violations();
+    assert_eq!((found.len(), found[99_999].line), (100_000, 100_000));
+    assert!(start.elapsed() < std::time::Duration::from_secs(10));
+}

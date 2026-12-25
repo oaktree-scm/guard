@@ -3,8 +3,9 @@ use std::fs::{self, DirEntry, File};
 use std::io::{self, Read};
 use std::path::Path;
 
+use crate::text::Lines;
 use crate::toml::{Document, Value};
-use crate::{Report, Rule, Violation, lints, markup, names, rust, text, toml, yaml};
+use crate::{Report, Rule, Violation, lints, markup, names, rust, toml, yaml};
 
 const SETTINGS: &str = "guard.toml";
 
@@ -37,13 +38,14 @@ impl Walk<'_> {
             return Ok(());
         };
         let source = String::from_utf8_lossy(&raw);
+        let mut lines = Lines::of(&source);
         for entry in Document::read(&source).entries {
             match (entry.path.join(".").as_str(), &entry.value) {
                 ("holds_ai", Value::Word(word)) if word == "true" => self.holds_ai = true,
                 ("holds_ai", Value::Word(word)) if word == "false" => {}
                 (name, _) => {
                     let message = format!("{name} is not understood; the only setting is holds_ai = true or false");
-                    self.refuse(&path, text::line_of(&source, entry.at), Rule::Settings, message);
+                    self.refuse(&path, lines.line(entry.at), Rule::Settings, message);
                 }
             }
         }
@@ -150,6 +152,7 @@ impl Walk<'_> {
             Err(broken) => String::from_utf8_lossy(broken.as_bytes()).into_owned(),
         };
         let source = source.strip_prefix('\u{feff}').unwrap_or(&source);
+        let mut lines = Lines::of(source);
         let (rule, comments) = match extension.as_str() {
             _ if is_lock => (Rule::TomlComment, toml::lock_comments(source)),
             "rs" => {
@@ -158,7 +161,7 @@ impl Walk<'_> {
                         Rule::UnsafeCode => "unsafe code is refused",
                         _ => "comments are refused",
                     };
-                    self.refuse(path, text::line_of(source, at), rule, message.to_string());
+                    self.refuse(path, lines.line(at), rule, message.to_string());
                 }
                 return Ok(());
             }
@@ -167,12 +170,12 @@ impl Walk<'_> {
             _ => (Rule::MarkupComment, markup::comments(source)),
         };
         for at in comments {
-            let line = text::line_of(source, at);
+            let line = lines.line(at);
             self.refuse(path, line, rule, "comments are refused".to_string());
         }
         if name == "Cargo.toml" {
             for (rule, at, message) in lints::scan(source) {
-                self.refuse(path, text::line_of(source, at), rule, message);
+                self.refuse(path, lines.line(at), rule, message);
             }
         }
         Ok(())
